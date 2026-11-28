@@ -99,13 +99,13 @@ def _per_station(b):
         nm = M.normalize_metrics(b.metrics)
         bk = M.best_baseline(mae, nm.selected_baseline_key)
         if "ml" in mae and bk and mae["ml"] >= mae[bk] - M.TIE_TOL_PP:
-            losers.append(f"{name} ({C.MODEL_BY_KEY[bk].label.lower()} {mae[bk]:.2f} pp vs ML {mae['ml']:.2f} pp)")
+            losers.append(f"{name} ({C.MODEL_BY_KEY[bk].label.lower()} {mae[bk]:.2f} pp vs {C.ML_SHORT} {mae['ml']:.2f} pp)")
     if losers:
-        ui.callout(f"The ML model does not beat the best baseline at {len(losers)} of {long['reservoir_name'].nunique()} reservoirs",
+        ui.callout(f"{C.ML_NAME} does not beat the best baseline at {len(losers)} of {long['reservoir_name'].nunique()} reservoirs",
                    ui.esc("; ".join(losers)) + ". Per-reservoir samples are small and weekly forecasts overlap, so "
                    "these differences are noisy.", "caution")
     st.caption("Computed in the app from test_predictions.csv on rows where every method has a prediction. "
-               "Reservoirs are ordered by ML error.")
+               f"Reservoirs are ordered by {C.ML_SHORT} error.")
     return cov
 
 
@@ -151,7 +151,7 @@ def _bootstrap(b, nm):
             "Compared with": C.MODEL_BY_KEY[r.model_key].label + (f" ({r.method.split()[0]} weeks)" if r.method.split()[0].isdigit() else ""),
             "MAE reduction (pp)": r.diff, "Interval low": r.lo, "Interval high": r.hi,
             "Level": f"{r.level:.0%}",
-            "Reading": ("ML clearly lower error" if r.lo > 0 else "baseline clearly lower error" if r.hi < 0
+            "Reading": (f"{C.ML_SHORT} clearly lower error" if r.lo > 0 else "baseline clearly lower error" if r.hi < 0
                         else "not distinguishable"),
             "Resamples": r.n_boot if r.n_boot is not None else "", "Method": r.method} for r in rows])
         cfg = {c: st.column_config.NumberColumn(format="%+.3f") for c in ("MAE reduction (pp)", "Interval low", "Interval high")}
@@ -160,7 +160,7 @@ def _bootstrap(b, nm):
             if r.sign_suspect:
                 ui.callout(f"Sign convention check: {C.MODEL_BY_KEY[r.model_key].label}",
                            "This bootstrap estimate has the opposite sign to the difference between the point MAEs in "
-                           "metrics.json. The app reads positive values as ML having lower error. Confirm the "
+                           f"metrics.json. The app reads positive values as {C.ML_SHORT} having lower error. Confirm the "
                            "convention in UI_CONTRACT.md.", "caution")
         st.caption("Intervals come from the pipeline's bootstrap in metrics.json. An interval that crosses zero "
                    "means the test data cannot tell the two methods apart.")

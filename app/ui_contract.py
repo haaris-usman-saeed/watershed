@@ -95,8 +95,9 @@ class ModelSpec:
 
 
 MODELS = (
-    ModelSpec("ml", "ML model", "ML", "pred_delta_pp", "model", "solid",
-              "Gradient-boosted regressor trained on storage history, CDEC snowpack, season and reservoir identity (v2)."),
+    ModelSpec("ml", "Hybrid gradient boosting (v2)", "ML", "pred_delta_pp", "model", "solid",
+              "Histogram-based gradient-boosted regressor (HistGradientBoostingRegressor, frozen v2 hyperparameters) "
+              "trained on storage history, CDEC snowpack, season and reservoir identity (v2)."),
     ModelSpec("persistence", "Persistence", "Persistence", "baseline_persistence_pp", "persistence", "dot",
               "Predicts no change: storage in 30 days equals storage today."),
     ModelSpec("trend", "30-day trend", "30-day trend", "baseline_trend_pp", "trend", "dash",
@@ -108,6 +109,9 @@ MODELS = (
 )
 MODEL_BY_KEY = {m.key: m for m in MODELS}
 BASELINES = tuple(m for m in MODELS if m.key != "ml")
+# The v2 model as it is named in prose and tables, and its compact form for chart axes and hovers.
+ML_NAME = MODEL_BY_KEY["ml"].label
+ML_SHORT = "HGB v2"
 
 # metrics.json scalar keys. [prompts] unless marked.
 METRIC_KEYS = {

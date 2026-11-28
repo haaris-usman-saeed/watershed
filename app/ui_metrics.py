@@ -278,34 +278,34 @@ def verdict(nm: NormMetrics, computed: pd.DataFrame | None = None):
     bk = best_baseline(mae, nm.selected_baseline_key)
     if ml is None or bk is None:
         return Verdict("unknown", "Model comparison unavailable",
-                       "Test MAE for the ML model and at least one baseline is needed to compare them.")
+                       f"Test MAE for {C.ML_NAME} and at least one baseline is needed to compare them.")
     base = mae[bk]
     bl = C.MODEL_BY_KEY[bk].label
     gap = base - ml
     src_note = "" if source == "metrics.json" else " Values computed in the app from test_predictions.csv because metrics.json lacks them."
     if gap <= TIE_TOL_PP:
-        return Verdict("worse", f"The ML model does not beat the {bl.lower()} baseline",
-                       f"On held-out test dates the ML model's mean absolute error is {ml:.2f} pp, against "
+        return Verdict("worse", f"{C.ML_NAME} does not beat the {bl.lower()} baseline",
+                       f"On held-out test dates the {C.ML_SHORT} mean absolute error is {ml:.2f} pp, against "
                        f"{base:.2f} pp for {bl.lower()}. On this evidence the model adds no predictive value over "
                        f"the simplest competitive rule.{src_note}", bk, source)
     boot = next((b for b in nm.bootstrap if b.model_key == bk and np.isfinite(b.lo) and np.isfinite(b.hi)), None)
     lvl = f"{boot.level:.0%}" if boot else ""
     if boot is None:
         return Verdict("point_only", f"Lower error than {bl.lower()}, uncertainty not reported",
-                       f"ML MAE is {ml:.2f} pp against {base:.2f} pp for {bl.lower()}, a {gap:.2f} pp reduction. "
+                       f"{C.ML_SHORT} MAE is {ml:.2f} pp against {base:.2f} pp for {bl.lower()}, a {gap:.2f} pp reduction. "
                        f"No bootstrap interval for this comparison was provided, so whether the gap exceeds "
                        f"sampling noise is unknown.{src_note}", bk, source)
     if boot.sign_suspect:
         return Verdict("unclear", "Improvement cannot be assessed: bootstrap sign looks inverted",
-                       f"Point MAEs favour the ML model by {gap:.2f} pp, but the bootstrap estimate for "
+                       f"Point MAEs favour {C.ML_SHORT} by {gap:.2f} pp, but the bootstrap estimate for "
                        f"{bl.lower()} has the opposite sign. Check the sign convention in metrics.json.", bk, source)
     if boot.lo > 0:
-        return Verdict("better", f"ML beats {bl.lower()} by {gap:.2f} pp",
-                       f"ML MAE {ml:.2f} pp against {base:.2f} pp. The {lvl} bootstrap interval for the reduction "
+        return Verdict("better", f"{C.ML_NAME} beats {bl.lower()} by {gap:.2f} pp",
+                       f"{C.ML_SHORT} MAE {ml:.2f} pp against {base:.2f} pp. The {lvl} bootstrap interval for the reduction "
                        f"is {boot.lo:.2f} to {boot.hi:.2f} pp and excludes zero. This is a historical backtest; "
                        f"it does not establish future performance.{src_note}", bk, source)
     return Verdict("unclear", f"Improvement over {bl.lower()} is not statistically clear",
-                   f"ML MAE is {ml:.2f} pp against {base:.2f} pp for {bl.lower()}, but the {lvl} bootstrap "
+                   f"{C.ML_SHORT} MAE is {ml:.2f} pp against {base:.2f} pp for {bl.lower()}, but the {lvl} bootstrap "
                    f"interval for the reduction runs from {boot.lo:.2f} to {boot.hi:.2f} pp and includes zero. "
                    f"The data do not distinguish the model from this baseline.{src_note}", bk, source)
 
