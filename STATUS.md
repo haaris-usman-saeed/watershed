@@ -579,3 +579,18 @@ Owner's request: the site's forecasts use only the HGB, and the other nine study
   - all ten models are shown and none withheld;
   - no app reboot was needed. The window that had shown the stale "not available" result picked up the file.
 - `docs/PROJECT_HANDOFF.md` is updated: *Last verified*, `main` and CI rows, website row, §9, history (PRs #17–#19) and §13.
+
+### 2026-11-29: PR #21 merged: the v2 model named on the site, README through v5 (branch `docs/readme-v5-merged`)
+
+- **What PR #21 changed:**
+  - the research and backtest pages name the frozen v2 model "Hybrid gradient boosting (v2)" in prose and tables, and "HGB v2" on chart axes, legends and hovers, instead of "ML". "Hybrid" is the owner's chosen label; the model description keeps the exact estimator, scikit-learn's histogram-based `HistGradientBoostingRegressor`;
+  - the MAE bar chart's y-axis uses `automargin`, so long method names are not cut off;
+  - `README.md` is rewritten through v5 (750 lines): a one-minute summary, a v1-to-v5 section, and the ten-model benchmark in the memo's order;
+  - six light/dark README figures in `docs/figures/readme/`, drawn by `python -m src.readme_figures` from committed result files only. Nothing is fitted, and rebuilds are byte-identical;
+  - `tests/test_readme.py` (7 tests) ties the README's MAE table, figure links and in-page links to `results/v5`.
+  - No model, prediction, metric, frozen file, issued record or public release changed.
+- **Merge:** on the owner's instruction "Merge after CI". Both PR CI runs on `252844e` passed (46207946849 and 46207964751); auto-merge is not enabled for the repository, so it was merged by hand as `c806d62` at 00:47:41 UTC. CI on `main`: run 46208104561 passed.
+- **GitHub front page:** serves the new README. All six figures load; the dark versions were checked in dark mode, the light versions were not viewed.
+- **Live site:** checked between 00:49 and 00:52 UTC, the research page still showed the pre-PR #21 wording ("ML beats smoothed doy seasonal by 0.64 pp", "ML model"). Streamlit Cloud had not redeployed after about 4½ minutes. The new label is **not yet verified** on the public URL.
+- **Local checks on this branch:** 218 passed, 5 skipped; `src.contract app/sample_data` OK; `src.v3_release --check` OK; `src.report_facts --check` OK; forecast fixture unchanged.
+- `docs/PROJECT_HANDOFF.md` is updated: *Last verified*, the `main`, CI, website, website-model and test rows, a new README row, history (PRs #20 and #21), §9, §12 (the write-once `metrics.json` note still says "ML = …") and §13.

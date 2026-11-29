@@ -1,6 +1,6 @@
 # WatershedShift: project handoff
 
-**Last verified:** 2026-11-27, against `main` at `da1101d` (after PRs #13–#19). Before that: 2026-11-24 against `1accaa6` (after PRs #7, #10, #11, #8, #12 and #9). The public website (https://watershed-lwe3carmkq2mgurch5jurm.streamlit.app) was checked on 2026-11-27 (section 9). The first version was a read-only recovery review on 2026-11-23 against `0063cc0`: nothing was retrained, re-evaluated or republished.
+**Last verified:** 2026-11-29, against `main` at `c806d62` (after PRs #20 and #21). Before that: 2026-11-27 against `da1101d` (after PRs #13–#19), and 2026-11-24 against `1accaa6` (after PRs #7, #10, #11, #8, #12 and #9). The public website (https://watershed-lwe3carmkq2mgurch5jurm.streamlit.app) was checked on 2026-11-27 (section 9). On 2026-11-29 at 00:52 UTC it had not yet redeployed PR #21, so PR #21's label change is unverified there. The first version was a read-only recovery review on 2026-11-23 against `0063cc0`: nothing was retrained, re-evaluated or republished.
 
 This document holds everything needed to take over the project without reconstructing it from the history.
 - Rules for agents are in [CLAUDE.md](../CLAUDE.md).
@@ -79,25 +79,26 @@ Notes on these results:
 - Reforecasts are labelled "retrospective, not issued in real time".
 - Forecasts are statistical predictions of observed storage change. They are not reservoir-operation simulations and not a water-safety tool.
 
-## 2. Current state (2026-11-27)
+## 2. Current state (2026-11-29)
 
 | Item | State | Evidence |
 |---|---|---|
-| `main` | `da1101d` = `origin/main`. PRs #1–#19 merged; none open | `git ls-remote`, `gh pr list` |
-| CI on `main` | Green (run 46084465213, on `da1101d`) | GitHub Actions |
+| `main` | `c806d62` = `origin/main`. PRs #1–#21 merged; none open | `git ls-remote`, `gh pr list` |
+| CI on `main` | Green (run 46208104561, on `c806d62`) | GitHub Actions |
 | Frozen v2 and v3 material | Intact | All 6 v2 hashes match `RUN_RECORD.json`. All 12 v3 hashes match `config/v3_plan.json`, and the plan hash matches the v3 run record. |
 | Issued forecast records | 2 records, both unaltered | Local and public copies match `docs/v3/issued_forecast_ledger.jsonl` |
 | Public data releases | 2 versions, both intact | `python -m src.v3_release --check` |
 | Model bundle | Uploaded as a **pre-release** | Tag `models-2026-11-22`; GitHub's digest equals the pinned SHA-256; publicly downloadable |
-| Public website | **Checked 2026-11-27, about 23:30 UTC**, at https://watershed-lwe3carmkq2mgurch5jurm.streamlit.app. Generate Forecast worked for all six reservoirs. After PRs #18 and #19 (about 23:50 UTC), Model playground replays work in all three windows with all ten models | Section 9; STATUS.md 2026-11-27 |
-| Website forecast model | Generate Forecast runs only HGB[S,N,C,R] · frozen v2 artifact (owner decision 2026-11-27, PR #16). v3 Models B, B2 and C are no longer shown on the site; `src/official.py` still issues all four | `app/view_forecast_v3.py`, `ForecastService(model_keys=("A",))` |
+| Public website | **Checked 2026-11-27, about 23:30 UTC**, at https://watershed-lwe3carmkq2mgurch5jurm.streamlit.app. Generate Forecast worked for all six reservoirs. After PRs #18 and #19 (about 23:50 UTC), Model playground replays work in all three windows with all ten models. **PR #21 not yet seen deployed:** at 00:52 UTC on 2026-11-29 the research page still showed the old "ML" wording | Section 9; STATUS.md 2026-11-27 and 2026-11-29 |
+| Website forecast model | Generate Forecast runs only HGB[S,N,C,R] · frozen v2 artifact (owner decision 2026-11-27, PR #16). v3 Models B, B2 and C are no longer shown on the site; `src/official.py` still issues all four. Since PR #21 the research and backtest pages name it "Hybrid gradient boosting (v2)", or "HGB v2" on charts, instead of "ML". "Hybrid" is the owner's label; the estimator is scikit-learn's histogram-based `HistGradientBoostingRegressor` | `app/view_forecast_v3.py`, `ForecastService(model_keys=("A",))`; `app/ui_contract.py` (`ML_NAME`, `ML_SHORT`) |
+| README | Rewritten through v5 (PR #21): one-minute summary, v1-to-v5 section, the ten-model benchmark in the memo's order, and six light/dark figures drawn from committed results only | `src/readme_figures.py`; `tests/test_readme.py` checks the README's MAE table, figure links and in-page links against `results/v5` |
 | Model playground | New page (PR #16): the other nine study models against the HGB on past windows only, read from tracked `results/v5` aggregates. Per-row replays read the tracked export `results/v5/playground/retro_predictions.csv` (no flow, weather or snow values) | `app/view_playground.py`, `src/v5/playground.py` |
 | v4 N4 and v5 benchmark | Merged as research (PRs #14, #15); nothing frozen, nothing makes live forecasts. v5 results on 2024–2025 and 2026 are post-hoc | `docs/v4/RESULTS_N4.md`, `docs/v5/RESULTS.md` |
 | CDEC publication permission | Owner-reported, **not archived**: storage and snow (2026-11-22); inflow and outflow for derived products and display, not raw (2026-11-27, policy `2026-11-27.1`) | `docs/DATA_PUBLICATION_AUDIT.md` §7 and §8; `docs/permissions/` does not exist |
 | Licence and citation | **None** | No `LICENSE`, no `CITATION.cff` |
 | Prospective scoring protocol | **In effect:** v1.0, merged 2026-11-24 09:37 UTC (`e79c54b`), before the first target date | `docs/prospective/PROTOCOL.md`; its hashes are verified by `src/prospective.py` |
 | Official weekly issuance | None yet. The command `src/official.py` is merged (PR #12; [ISSUING.md](prospective/ISSUING.md)). Issuing needs the owner's GitHub records repository and token, set in the issuing machine's shell | `docs/prospective/official_ledger.jsonl` (empty) |
-| Tests on `main` | With the private data: 201 passed and 5 skipped in the app environment (the PyTorch tests skip), 2026-11-27 after PR #16. The v4 environment was not re-run after PRs #14–#16 | `pytest` |
+| Tests on `main` | With the private data: 218 passed and 5 skipped in the app environment (the PyTorch tests skip), 2026-11-29 on `c806d62` plus this docs update. The v4 environment was not re-run after PRs #14–#16 | `pytest` |
 
 ## 3. History
 
@@ -122,6 +123,8 @@ Notes on these results:
 | #17 | `docs/status-after-14-15-16` | `462e4b3` | 2026-11-27 23:14 | Docs: status after PRs #14, #15 and #16 |
 | #18 | `web/playground-replays` | `cd4e278` | 2026-11-27 23:37 | Playground replays published (owner-reported CDEC flow permission, policy `2026-11-27.1`); README links to the live site; public-site check recorded |
 | #19 | `fix/playground-cache-refresh` | `da1101d` | 2026-11-27 23:47 | Playground caches keyed on file stamps, so deployed files are not hidden by stale cached results |
+| #20 | `docs/live-replays-checked` | `a4031b7` | 2026-11-28 00:21 | Docs: playground replays confirmed on the live site |
+| #21 | `web/research-hgb-v2-name` | `c806d62` | 2026-11-29 00:47 | Website: the v2 model named "Hybrid gradient boosting (v2)" instead of "ML" on the research and backtest pages; README rewritten through v5 with six figures from committed results |
 
 Tags and branches:
 - **Tags:** `v1-results` (`01e43cb`) and `models-2026-11-22`. The `submission-v2` tag proposed in `docs/merge_plan.md` was never created.
@@ -301,6 +304,7 @@ Since PR #16 the website creates the service with `model_keys=("A",)`: only step
 - The Model playground renders its tables and charts.
 - **Replays, checked after PRs #18 and #19 were deployed (about 23:50 UTC):** "Replay a past 30-day forecast" works in the confirmation, 2024–2025 and 2026 windows, with all ten models and none withheld.
 - Right after PR #18, the confirmation window still showed a "not available" result that had been cached before the deploy. PR #19 keys the playground caches on file stamps. The redeploy cleared it without a reboot.
+- **After PR #21 (merged 2026-11-29 00:47 UTC):** checked between 00:49 and 00:52 UTC, the research page still showed the pre-PR #21 wording ("ML beats smoothed doy seasonal by 0.64 pp", "ML model"). Streamlit Cloud had not redeployed after about 4½ minutes; PRs #18 and #19 had redeployed within about 3. The new label ("Hybrid gradient boosting (v2)", "HGB v2") is **not yet verified on the public URL**. If it still does not appear, rebooting the app from the Streamlit dashboard (owner access) makes it pull `main`.
 - Not checked: the app's logs and settings, and whether forecast records persist (the page reports where each record went).
 - The only end-to-end run was the previous engineer's local, data-free, public-mode deployment with the bundle served from localhost (STATUS.md, 2026-11-22). That run produced forecasts with all four models and rendered all five pages.
 
@@ -376,6 +380,8 @@ The docs-consistency PR (2026-11-24) fixed the stale publication and deployment 
 - in `ASSESSORS.md`, `data/provenance.md`, `docs/UI_CONTRACT.md` (wording only), `docs/FORECAST_IMPLEMENTATION.md`, `docs/v3/V3_REPORT.md`, `docs/v3/LAUNCH_AND_MERGE.md`, `docs/v3/DEPLOYMENT.md` (Python versions actually verified), `docs/DATA_PUBLICATION_AUDIT.md` (status notes) and `docs/merge_plan.md` (marked historical);
 - in a `.gitignore` comment.
 
+PR #21 (2026-11-29) rewrote `README.md` through v5. `tests/test_readme.py` keeps its benchmark table, figure links and in-page links tied to the committed `results/v5` files.
+
 **Still stale, and deliberately not changed there:**
 
 | File | Stale statement | Why it stays |
@@ -384,13 +390,14 @@ The docs-consistency PR (2026-11-24) fixed the stale publication and deployment 
 | `app/README_FRONTEND.md` | Real outputs not to be committed "while reuse conditions are unresolved" | UI-owned |
 | `docs/UI_CONTRACT.md` §4 table | "forecasts beyond the data end date" not supported | A dated note now explains the owner-approved research forecast page. Changing the rule needs the UI owner |
 | `src/make_bundle.py` | Bundle README text: raw responses excluded because terms were "not confirmed" | Code that generates bundle text; change it in a functional PR |
+| `public_data/watershedshift-public-data-2026-11-22.2/ui_outputs/metrics.json` | Its note says "ML = HistGradientBoosting…", the name the site used before PR #21 | Published data is write-once; a correction would be a new release version |
 | `docs/v3/issued_forecast_ledger.jsonl` | v2 record "is private" | Append-only; see section 10 |
 | `STATUS.md` (old entries) | Blockers and "not uploaded" | Append-only; a new entry records the current state |
 | `docs/prospective/PROTOCOL.md` | "takes effect when merged" | Hash-registered. Still accurate as the record of when it took effect |
 
 ## 13. Priorities
 
-1. **Verify the deployment:** done 2026-11-27 (§9), including the playground replays after PRs #18 and #19. Re-check after any deploy that changes the pages. Fix only deployment problems; never retrain to fix them.
+1. **Verify the deployment:** done 2026-11-27 (§9), including the playground replays after PRs #18 and #19. Re-check after any deploy that changes the pages. **Open:** PR #21's renamed labels on the research and backtest pages, not yet seen deployed (§9). Fix only deployment problems; never retrain to fix them.
 2. **Documentation consistency:** done by the docs-consistency PR (section 12). The UI strings remain, pending the owner.
 3. **Make forecasting resilient:** bugs 1, 2 and 4 are fixed (PR #8). Still open: bug 3 (shared rate limit), bugs 6 and 7, and a documented table of which models are available for each failure.
 4. **Prospective evaluation:**
