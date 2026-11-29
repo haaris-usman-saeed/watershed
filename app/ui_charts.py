@@ -179,10 +179,10 @@ def backtest_timeline(p, baselines, synthetic, height=420):
                                  line=dict(color=P[b.color], width=1.4, dash=b.dash),
                                  hovertemplate=f"{b.label} %{{y:+.2f}} pp<extra></extra>"))
     fig.add_trace(go.Scatter(
-        x=g["date"], y=g["pred_delta_pp"], mode="lines+markers", name="ML prediction", connectgaps=False,
+        x=g["date"], y=g["pred_delta_pp"], mode="lines+markers", name=f"{C.ML_SHORT} prediction", connectgaps=False,
         line=dict(color=P["model"], width=2), marker=dict(size=5, color=P["model"]),
         customdata=np.column_stack([g["lower_90_pp"], g["upper_90_pp"]]),
-        hovertemplate="ML %{y:+.2f} pp (90%: %{customdata[0]:+.2f} to %{customdata[1]:+.2f})<extra></extra>"))
+        hovertemplate=C.ML_SHORT + " %{y:+.2f} pp (90%: %{customdata[0]:+.2f} to %{customdata[1]:+.2f})<extra></extra>"))
     fig.add_trace(go.Scatter(
         x=g["date"], y=g["target_delta_pp"], mode="lines+markers", name="Observed change", connectgaps=False,
         line=dict(color=rgba(P["bone"], 0.45), width=1), marker=dict(size=6, color=P["bone"], symbol="circle"),
@@ -221,7 +221,7 @@ def pred_vs_actual(preds, selected, synthetic, height=430):
         fig.add_trace(trace(mine, name, P["model"], 8, 0.95))
     fig = finish(fig, synthetic, height, margin=dict(l=64, r=18, t=40, b=52))
     fig.update_xaxes(**axis(title=dict(text="Observed 30-day change, pp"), range=[lo, hi], zeroline=True))
-    fig.update_yaxes(**axis(title=dict(text="ML predicted change, pp"), range=[lo, hi], zeroline=True,
+    fig.update_yaxes(**axis(title=dict(text=f"{C.ML_SHORT} predicted change, pp"), range=[lo, hi], zeroline=True,
                             scaleanchor="x", scaleratio=1))
     return fig
 
@@ -238,7 +238,8 @@ def mae_bars(table, synthetic, height=None):
                  bargap=0.38)
     fig.update_xaxes(**axis(title=dict(text="Mean absolute error, pp (lower is better)"),
                             range=[0, float(t["mae"].max()) * 1.22 if len(t) else 1]))
-    fig.update_yaxes(**axis(ticks="", tickfont=dict(color=P["bone"], size=12), gridcolor="rgba(0,0,0,0)"))
+    fig.update_yaxes(**axis(ticks="", tickfont=dict(color=P["bone"], size=12), gridcolor="rgba(0,0,0,0)"),
+                     automargin=True)   # widen the left margin so long method names are not cut off
     return fig
 
 
@@ -270,11 +271,11 @@ def inspector_figure(daily, row, lag_days, synthetic, baselines, height=380):
                                          hovertemplate=f"{b.label}: %{{y:.1f}}%<extra></extra>"))
         pred = s0 + row["pred_delta_pp"]
         fig.add_trace(go.Scatter(
-            x=[tx], y=[pred], mode="markers", name="ML prediction, 90% interval",
+            x=[tx], y=[pred], mode="markers", name=f"{C.ML_SHORT} prediction, 90% interval",
             marker=dict(size=12, symbol="diamond", color=P["model"]),
             error_y=dict(type="data", symmetric=False, array=[row["upper_90_pp"] - row["pred_delta_pp"]],
                          arrayminus=[row["pred_delta_pp"] - row["lower_90_pp"]], color=P["model"], thickness=2, width=10),
-            hovertemplate="ML: %{y:.1f}%<extra></extra>"))
+            hovertemplate=C.ML_SHORT + ": %{y:.1f}%<extra></extra>"))
         fig.add_trace(go.Scatter(x=[tx], y=[s0 + row["target_delta_pp"]], mode="markers", name="Observed at target",
                                  marker=dict(size=10, color=P["bone"], line=dict(color=P["ink"], width=1.5)),
                                  hovertemplate="Observed: %{y:.1f}%<extra></extra>"))
@@ -353,12 +354,12 @@ def bootstrap_forest(rows, synthetic):
                            "<extra></extra>")))
     span = max([abs(v) for b in rows for v in (b.lo, b.hi, b.diff) if np.isfinite(v)] + [0.5]) * 1.25
     fig.add_shape(type="line", x0=0, x1=0, y0=0, y1=1, yref="paper", line=dict(color=P["bone"], width=1.2))
-    fig.add_annotation(x=span, y=1, yref="paper", text="ML lower error", showarrow=False, xanchor="right",
+    fig.add_annotation(x=span, y=1, yref="paper", text=f"{C.ML_SHORT} lower error", showarrow=False, xanchor="right",
                        yanchor="bottom", font=dict(size=11, color=P["silt"]))
     fig.add_annotation(x=-span, y=1, yref="paper", text="Baseline lower error", showarrow=False, xanchor="left",
                        yanchor="bottom", font=dict(size=11, color=P["silt"]))
     fig = finish(fig, synthetic, 110 + 52 * len(rows), margin=dict(l=150, r=24, t=34, b=50))
-    fig.update_xaxes(**axis(title=dict(text="Baseline MAE minus ML MAE, pp"), range=[-span, span], zeroline=False))
+    fig.update_xaxes(**axis(title=dict(text=f"Baseline MAE minus {C.ML_SHORT} MAE, pp"), range=[-span, span], zeroline=False))
     fig.update_yaxes(**axis(ticks="", tickfont=dict(color=P["bone"], size=12), categoryorder="array",
                             categoryarray=labels[::-1], gridcolor="rgba(0,0,0,0)"))
     return fig

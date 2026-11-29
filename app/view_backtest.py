@@ -24,13 +24,13 @@ def _kpis(p, scope_label, preferred=None):
     c = st.columns(4)
     if ml is not None and bk:
         diff = ml - mae[bk]
-        c[0].metric(f"ML mean absolute error, {scope_label}", ui.fmt_pp(ml, sign=False),
+        c[0].metric(f"{C.ML_SHORT} mean absolute error, {scope_label}", ui.fmt_pp(ml, sign=False),
                     delta=f"{diff:+.2f} pp vs {C.MODEL_BY_KEY[bk].label.lower()}", delta_color="inverse",
                     help="Average size of the miss, in percentage points of capacity. Lower is better.")
         c[1].metric(f"Best baseline: {C.MODEL_BY_KEY[bk].label}", ui.fmt_pp(mae[bk], sign=False),
                     help="Reference baseline chosen on pre-2024 development folds, not reselected using test errors.")
     else:
-        c[0].metric("ML mean absolute error", ui.fmt_pp(ml, sign=False) if ml is not None else "n/a")
+        c[0].metric(f"{C.ML_SHORT} mean absolute error", ui.fmt_pp(ml, sign=False) if ml is not None else "n/a")
         c[1].metric("Best baseline", "n/a", help="No baseline columns in test_predictions.csv.")
     c[2].metric("Inside the 90% interval", ui.fmt_pct(cov["frac"] * 100 if cov["n"] else np.nan),
                 help=f"{cov['inside']} of {cov['n']} observed changes fell inside the stated interval.")
@@ -76,7 +76,7 @@ def _inspector(b, p, sid, baselines_all):
         trs = [f'<tr><th>Forecast</th><th>30-day change</th><th>Error</th><th>Acre-feet</th></tr>',
                f'<tr><td><span class="ws-swatch" style="background:{P["bone"]}"></span>Observed</td>'
                f'<td>{ui.fmt_pp(obs)}</td><td></td><td>{af(obs)}</td></tr>',
-               f'<tr><td><span class="ws-swatch" style="background:{P["model"]}"></span>ML model</td>'
+               f'<tr><td><span class="ws-swatch" style="background:{P["model"]}"></span>{C.ML_NAME}</td>'
                f'<td>{ui.fmt_pp(row["pred_delta_pp"])}</td><td>{ui.fmt_pp(row["pred_delta_pp"] - obs)}</td>'
                f'<td>{af(row["pred_delta_pp"])}</td></tr>',
                f'<tr><td style="padding-left:1.9rem">90% interval</td><td colspan="2">'

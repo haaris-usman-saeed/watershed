@@ -277,6 +277,42 @@ def test_every_page_renders_on_the_published_release_in_public_mode(monkeypatch,
     assert not at.exception, at.exception
 
 
+
+def _research_page():
+    import sys
+    from pathlib import Path as _P
+    for p in (str(_P.cwd()), str(_P.cwd() / "app")):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    import ui_components as ui
+    import view_research
+    ui.inject_css()
+    view_research.render()
+
+
+def test_research_page_names_the_v2_model_instead_of_ml(monkeypatch):
+    """The research page calls the v2 model "Hybrid gradient boosting (v2)" (HGB v2), not "ML" or "ML model"."""
+    rel = sorted(ROOT.glob("public_data/watershedshift-public-data-*/ui_outputs"))
+    if not rel:
+        pytest.skip("no public release with UI outputs")
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setenv("WATERSHED_DATA_DIR", str(rel[-1]))
+    monkeypatch.setenv("WATERSHED_DEPLOYMENT", "public")
+    monkeypatch.setenv("WATERSHED_FORECAST_FILE", str(rel[-1] / "forecast_snapshot.json"))
+    at = AppTest.from_function(_research_page, default_timeout=60)
+    at.run()
+    assert not at.exception, at.exception
+    page = text(at)
+    assert "Hybrid gradient boosting (v2) beats smoothed doy seasonal by 0.64 pp" in page
+    assert "HGB v2 MAE 2.33 pp against 2.97 pp" in page
+    for old in ("ML model", "ML beats", "ML MAE", "ordered by ML error"):
+        assert old not in page
+    methods = [str(m) for df in at.dataframe for m in df.value.get("Method", [])]
+    assert "Hybrid gradient boosting (v2)" in methods and "ML model" not in methods
+    readings = [str(r) for df in at.dataframe for r in df.value.get("Reading", [])]
+    assert readings and all(not r.startswith("ML ") for r in readings)
+    assert any(r == "HGB v2 clearly lower error" for r in readings)
+
 def _guide_traces(fig):
     from ui_charts import TRAJECTORY_NAME
     return [tr for tr in fig.data if tr.name == TRAJECTORY_NAME]
@@ -332,3 +368,15 @@ def test_generate_forecast_page_warns_the_line_is_only_a_guide(monkeypatch, tmp_
     assert not at.exception, at.exception
     t = text(at)
     assert "The dashed line is a guide, not a forecast path" in t and "predicts day 30 only" in t
+
+
+def test_mae_bar_chart_makes_room_for_the_long_model_name():
+    import sys
+    sys.path.insert(0, str(ROOT / "app"))
+    import pandas as pd
+    import ui_charts
+    import ui_contract as C
+    t = pd.DataFrame([{"key": s.key, "label": s.label, "mae": 1.0 + i, "n": 10} for i, s in enumerate(C.MODELS)])
+    fig = ui_charts.mae_bars(t, synthetic=False)
+    assert C.ML_NAME in list(fig.data[0].y)
+    assert fig.layout.yaxis.automargin is True
