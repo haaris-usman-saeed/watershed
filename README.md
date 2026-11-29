@@ -1,18 +1,37 @@
-**Live website: [watershed-lwe3carmkq2mgurch5jurm.streamlit.app](https://watershed-lwe3carmkq2mgurch5jurm.streamlit.app)**: 30-day storage forecasts from the frozen v2 HGB, plus a retrospective Model playground comparing the other study models.
+**Live website: [watershed-lwe3carmkq2mgurch5jurm.streamlit.app](https://watershed-lwe3carmkq2mgurch5jurm.streamlit.app)**
 
-# WatershedShift: 30-day reservoir storage forecasts for six California reservoirs
+# WatershedShift
 
-WatershedShift asks one question: **how much will storage at a reservoir change over the next 30 days?** It answers it for six California reservoirs (Shasta, Oroville, Folsom, New Melones, Don Pedro and McClure).
+**Forecasting the 30-day change in storage at six California reservoirs: five versions of a public-data dataset, ten models compared under one leakage-safe evaluation, and a live website.**
 
-To do that, the project:
-- assembled and audited a daily dataset from public sources, covering 2001-01-01 to 2026-11-20;
-- compared ten forecasting models, from simple seasonal rules to neural networks, under the same leakage-safe evaluation;
-- evaluated its main model once on a preregistered, held-out test period;
-- serves live 30-day forecasts from that model on a public website.
+[![CI](https://github.com/haaris-usman-saeed/watershed/actions/workflows/ci.yml/badge.svg)](https://github.com/haaris-usman-saeed/watershed/actions/workflows/ci.yml)
 
-The forecast target is the **30-day change in storage, in percentage points (pp) of the reservoir's capacity**. A forecast of +5 pp means storage is expected to rise by 5% of capacity, not by 5 feet.
+WatershedShift asks one question: **how much will storage at a reservoir change over the next 30 days?** It answers it for Shasta, Oroville, Folsom, New Melones, Don Pedro and McClure, from a Monday forecast origin, using only what was known on that Monday.
+
+The forecast target is the **30-day change in storage, in percentage points (pp) of the reservoir's capacity**. A forecast of +5 pp means storage is expected to rise by 5% of capacity, not by 5 feet. At Shasta, 1 pp is about 45,500 acre-feet.
 
 > This is a research prototype. The forecasts are statistical estimates of observed storage change. They do not simulate or advise reservoir operations, and they are not a flood, drought, water-supply or drinking-water safety tool. No forecast has yet been checked against outcomes that were in the future when it was issued.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/readme/website_model_tests-dark.svg">
+  <img alt="Bar chart. The frozen v2 HGB website model had a mean absolute error of 2.332 pp on the preregistered 2024-2025 test against 2.969 for the smoothed day-of-year baseline, and 2.355 against 2.882 on 2026." src="docs/figures/readme/website_model_tests-light.svg" width="100%">
+</picture>
+
+## The project in one minute
+
+**What was built**
+- **A daily dataset** for the six reservoirs, 2001-01-01 to 2026-11-20: 56,730 reservoir-days from CDEC storage, snow and flows, NASA POWER weather and NOAA GEFS forecast precipitation. It was rebuilt five times (v1 to v5) as each missing piece of the physical picture was added ([section 5](#5-how-the-project-grew-v1-to-v5)).
+- **Ten forecasting models**, from "no change" to a neural network with the water balance built into it, all trained in v5 on the same dataset, folds and rows ([section 7](#7-the-models)).
+- **A public website** that serves live 30-day forecasts from the frozen v2 gradient-boosting model, and a playground that replays the other nine models on past windows ([section 11](#11-using-the-website)).
+
+**What was found**
+1. **Every learned model beat the best seasonal baseline** on the confirmation folds (WY2016–2023, 2,500 forecasts). Ridge regression did not beat it on either test window.
+2. **The water-balance LSTM (N4) had the lowest confirmation MAE**, 2.981 pp against 3.074 for gradient boosting (HGB v5), but the difference is not statistically established, and **no model is best in every window**.
+3. **Two differences are supported** after correcting for multiple tests: HGB with every input group beats HGB on storage alone (−0.226 pp), and tuned HGB beats tuned Ridge (by 0.652 pp).
+4. **Inflow and outflow mattered to the LSTM** (+0.343 pp error when removed) **but not to HGB** (+0.004 pp when added).
+5. **Errors are several times larger when a reservoir fills fast** (≥ +10 pp in 30 days). There HGB v5 (8.833 pp) beat N4 (9.657 pp).
+6. **HGB trained in 4.7 seconds** across the confirmation folds; N4 took 1,793 seconds for its three seeds.
+7. **The website uses the frozen v2 HGB**, the only machine-learning model scored once on each test window on data it had never seen. It beat the seasonal baseline both times: 2.332 against 2.969 pp on the preregistered 2024–2025 test, and 2.355 against 2.882 pp on 2026 ([section 9](#9-which-model-the-website-uses-and-why)).
 
 ## Contents
 
@@ -21,19 +40,20 @@ The forecast target is the **30-day change in storage, in percentage points (pp)
 - [2. The six reservoirs](#2-the-six-reservoirs)
 - [3. The physical system](#3-the-physical-system)
 - [4. Data](#4-data)
-- [5. How the models are evaluated](#5-how-the-models-are-evaluated)
-- [6. The models](#6-the-models)
-- [7. Results](#7-results)
-- [8. Which model the website uses, and why](#8-which-model-the-website-uses-and-why)
-- [9. Limitations](#9-limitations)
-- [10. Using the website](#10-using-the-website)
-- [11. Install and reproduce](#11-install-and-reproduce)
-- [12. How live forecasts are produced](#12-how-live-forecasts-are-produced)
-- [13. Prospective evaluation](#13-prospective-evaluation)
-- [14. Data publication, attribution and terms](#14-data-publication-attribution-and-terms)
-- [15. Project stages and what is frozen](#15-project-stages-and-what-is-frozen)
-- [16. Where things are](#16-where-things-are)
-- [17. Ownership and working rules](#17-ownership-and-working-rules)
+- [5. How the project grew: v1 to v5](#5-how-the-project-grew-v1-to-v5)
+- [6. How the models are evaluated](#6-how-the-models-are-evaluated)
+- [7. The models](#7-the-models)
+- [8. Results of the ten-model benchmark](#8-results-of-the-ten-model-benchmark)
+- [9. Which model the website uses, and why](#9-which-model-the-website-uses-and-why)
+- [10. Limitations](#10-limitations)
+- [11. Using the website](#11-using-the-website)
+- [12. Install and reproduce](#12-install-and-reproduce)
+- [13. How live forecasts are produced](#13-how-live-forecasts-are-produced)
+- [14. Prospective evaluation](#14-prospective-evaluation)
+- [15. Data publication, attribution and terms](#15-data-publication-attribution-and-terms)
+- [16. Project stages and what is frozen](#16-project-stages-and-what-is-frozen)
+- [17. Where things are](#17-where-things-are)
+- [18. Ownership and working rules](#18-ownership-and-working-rules)
 
 ## At a glance
 
@@ -43,12 +63,12 @@ The forecast target is the **30-day change in storage, in percentage points (pp)
 | Reservoirs | SHA, ORO, FOL, NML, DNP, EXC (combined reference capacity 14,408,353 acre-feet) |
 | Target | 100 × (storage 30 days later − storage at the origin) / capacity at the origin, in pp |
 | Data | CDEC storage, snow, inflow and outflow; NASA POWER weather; NOAA GEFS precipitation forecasts |
-| Dataset (v5) | 56,730 reservoir-days; 7,968 Monday modelling rows |
+| Dataset (v5) | 2001-01-01 to 2026-11-20; 56,730 reservoir-days; 7,968 Monday modelling rows |
 | Models compared | 4 baselines, Ridge, histogram gradient boosting (HGB), LSTM, GRU, TCN, water-balance-structured LSTM (N4) |
+| Evaluation | Chronological water-year folds; tuning WY2012–2015, confirmation WY2016–2023; paired block bootstrap with Holm correction |
+| Best on the confirmation folds | N4, MAE 2.981 pp (HGB v5 3.074; best baseline 4.108). The N4–HGB difference is **not established** |
 | Website model | HGB[S,N,C,R] · frozen v2 artifact: scikit-learn `HistGradientBoostingRegressor` on storage, snowpack, season and reservoir, trained on targets before 2024-01-01 |
-| Main result | On the preregistered 2024–2025 test (593 forecasts, evaluated once), the website model's mean absolute error (MAE) was **2.332 pp**, against 2.969 pp for the best seasonal baseline: about **21% lower**. The 95% bootstrap interval for the difference, [−1.02, −0.35] pp, excludes zero |
-| Second test | On 2026 (251 forecasts) the same frozen model scored 2.355 pp against 2.882 pp for the baseline |
-| Neural networks | The water-balance LSTM (N4) had the lowest MAE on the confirmation folds (2.981 against 3.074 for HGB v5), but the difference is **not statistically established** |
+| Its one-shot tests | 2024–2025 (preregistered, 593 forecasts): **2.332 pp** against 2.969 for the best seasonal baseline, about **21% lower**; 95% bootstrap interval for the difference [−1.02, −0.35]. 2026 (251 forecasts): 2.355 against 2.882 |
 
 ## 1. Why this problem
 
@@ -95,7 +115,7 @@ S(t+30) − S(t) = ∫ from t to t+30 of [Q_in − Q_out + P − E − L] du
                ≈ Σ over k = 1..30 of (Q_in,k − Q_out,k + P_k − E_k − L_k) · Δt,   Δt = 1 day
 ```
 
-The equation is exact but not usable on its own for forecasting, because future releases are decisions made by operators for supply, environmental and flood-control reasons, and they are not public in advance. The models therefore learn net change from what is observable on the forecast date. One model (N4, section 6) builds this equation into its structure.
+The equation is exact but not usable on its own for forecasting, because future releases are decisions made by operators for supply, environmental and flood-control reasons, and they are not public in advance. The models therefore learn net change from what is observable on the forecast date. One model (N4, section 7) builds this equation into its structure.
 
 ## 4. Data
 
@@ -115,19 +135,7 @@ Links: CDEC data servlet https://cdec.water.ca.gov/dynamicapp/req/CSVDataServlet
 
 **GEFS archive.** 1,313 Monday cycles were fetched by byte range, 64 precipitation messages each, with a SHA-256 per cycle. Cycles from 2001 to 2019 are **reforecasts**: they were produced later and never issued in real time, so they are labelled retrospective. Operational cycles start on 2020-09-24; there is no product from 2020-01-06 to 2020-09-21. One malformed cycle (2007-06-04) and four backfilled operational cycles are excluded, and an operational cycle is used only if every file was published within 32 hours of its start (`docs/v3/V3_REPORT.md`).
 
-### 4.2 How the dataset grew: v1 to v5
-
-| Version | What changed | Main models |
-|---|---|---|
-| v1 | Storage and weather at the dam, 2018–2025 data | Ridge, gradient boosting (frozen tag `v1-results`) |
-| v2 | History extended to 2001; snowpack (SWE) added; stricter cleaning and verification against ResOpsUS | Four HGB variants, Ridge, baselines; **the preregistered submission** |
-| v3 | Weather over an upstream box, and GEFS forecast precipitation | Models B, B2 and C next to the frozen v2 model; one preregistered 2026 test |
-| v4 | Daily sequences for neural networks; inflow and outflow added | LSTM, GRU, TCN and the water-balance LSTM (N4) |
-| v5 | Everything consolidated into one dataset, and every model retrained under the same folds, rows and rules | All ten study models, plus tuned versions |
-
-Inflow and outflow were left out until v4 on purpose: reported inflow is partly derived from storage change and outflow, and future releases are unknown. They were added in v4 because the sequence models could use recent flow behaviour. v5 exists because by v4 the models had been trained on different datasets, so it was impossible to tell whether a difference came from the algorithm or from the information it was given.
-
-### 4.3 The final v5 dataset
+### 4.2 The final v5 dataset
 
 | Quantity | Value |
 |---|---|
@@ -142,7 +150,7 @@ Inflow and outflow were left out until v4 on purpose: reported inflow is partly 
 
 **Share of reservoir-days with an observed value** (full panel, `results/v5/dataset/missing_by_variable.csv`): storage 99.86%; SWE 98.19%; each weather variable, dam and upstream, 99.99%; inflow 98.22%; outflow 96.92%; GEFS days 1–7 96.82%. On Monday rows, GEFS is available for 96.8%.
 
-### 4.4 Cleaning and verification
+### 4.3 Cleaning and verification
 
 - **CDEC:** dates and units standardised; duplicates and incomplete records removed. **Missing values are never interpolated**, for inputs or targets.
 - **Date convention:** the CDEC `DATE TIME` field is end-of-day storage. `OBS DATE` depends on the operator and caused a one-day shift in the original starter code.
@@ -158,7 +166,7 @@ Inflow and outflow were left out until v4 on purpose: reported inflow is partly 
 - For McClure (EXC) the offset varies: aligned from about April 2003 to May 2014, one day off in 2001 to early 2003 and from July 2014.
 - Both patterns match CDEC `OBS DATE` keying. The authors' intended convention is unknown, so this is not claimed as an error; it matters mainly for daily-resolution work.
 
-### 4.5 Features
+### 4.4 Features
 
 Model inputs are written with group codes, for example HGB[S,N,C,R]:
 
@@ -185,9 +193,25 @@ y(t)         = 100 · (S(t+30) − S(t)) / C(t)                          (the ta
 
 The website model uses 15 inputs: `storage_pct`, `prev7_pct`, `prev30_pct`, `prev60_pct`, `swe_basin_in`, `swe_change_14d_in`, `swe_anom_in`, `season_sin`, `season_cos` and six reservoir indicators (`results/v2/report_facts.md`, fact 7). HGB v5 uses 29 (`docs/v5/FEATURES.md`). The networks also receive missing-value masks.
 
-## 5. How the models are evaluated
+## 5. How the project grew: v1 to v5
 
-### 5.1 No information from the future
+The dataset went through five versions. Each time, the previous one turned out to be missing something that matters physically, so the next added it.
+
+| Version | What changed | Why | Main models |
+|---|---|---|---|
+| v1 | Storage and weather at the dam, 2018–2025 data | Start simple: two sources | Ridge, gradient boosting (frozen tag `v1-results`) |
+| v2 | History extended back to 2001; snowpack (SWE) added; stricter cleaning, checked against ResOpsUS | The dataset was small, and it ignored snowmelt, a major source of spring inflow | Four HGB variants, Ridge, baselines; **the preregistered submission** |
+| v3 | Weather over an upstream box; GEFS forecast precipitation | Heavy rain can fall in the mountains that feed a reservoir while the dam stays dry | Models B, B2 and C next to the frozen v2 model; one preregistered 2026 test |
+| v4 | Daily sequences for neural networks; historical inflow and outflow added | Attention shifted from the inputs to how models learn: LSTM, GRU, TCN and a water-balance LSTM | LSTM, GRU, TCN and N4 |
+| v5 | Everything consolidated into one dataset; every model retrained under the same folds, rows and rules | By v4, models had been trained on different datasets, so a difference could come from the algorithm or from the information it was given | All ten study models, plus tuned versions |
+
+**Why flows came late.** Inflow and outflow are part of the water balance, but they were left out until v4 on purpose: reported inflow is partly derived from storage change and outflow, and future releases are unknown. Including them early risked a model that only echoes its inputs. They were added in v4 because the sequence models could use recent flow behaviour to learn how each reservoir responds.
+
+**Why v5 exists.** The v5 dataset has 56,730 rows, 18 raw columns and a separate engineered table of 31 columns. All ten models were retrained on it so that they could be compared fairly, and so that the model for the website could be chosen on evidence. Where the versions overlap, the v5 run reproduced the earlier results to within 1.8e-15 pp (section 12.4).
+
+## 6. How the models are evaluated
+
+### 6.1 No information from the future
 
 For a forecast made on Monday t, a model may use:
 - storage up to t;
@@ -198,7 +222,7 @@ For a forecast made on Monday t, a model may use:
 
 These rules are tested by perturbing future data and checking that no prediction changes.
 
-### 5.2 Splits and row counts
+### 6.2 Splits and row counts
 
 The data are split **chronologically, by water year (October to September)**, with an expanding training window: each fold trains on everything before it. Random splits would leak information, because neighbouring weeks are strongly correlated.
 
@@ -216,7 +240,7 @@ Notes:
 - **v2's own development** used 16 expanding water-year folds, WY2008–2023: hyperparameters were tuned on WY2008–2015, and models were compared and selected on WY2016–2023. The table above is the v5 layout, which tunes on WY2012–2015.
 - **The test windows have been seen.** HELD was v2's one-shot test and T26 was v3's. Any later model scored on them, including all v5 results there, is labelled **post-hoc** and is not used to pick a winner.
 
-### 5.3 Metrics
+### 6.3 Metrics
 
 MAE was fixed as the primary metric before any experiment. With error e_i = ŷ_i − y_i:
 
@@ -233,7 +257,7 @@ MAE was fixed as the primary metric before any experiment. With error e_i = ŷ_i
 
 Training time, prediction time and parameter counts were also compared.
 
-### 5.4 Is a difference real?
+### 6.4 Is a difference real?
 
 A lower MAE on one sample does not prove a model is better. Differences are tested with:
 - **Paired comparisons:** d_i = \|y_i − ŷ_A,i\| − \|y_i − ŷ_B,i\| on the same rows.
@@ -242,11 +266,11 @@ A lower MAE on one sample does not prove a model is better. Differences are test
 
 A difference counts as **supported** only if the 95% intervals at all three block lengths exclude zero and the Holm-adjusted p-value is below 0.05. Otherwise it is reported as **not established**.
 
-## 6. The models
+## 7. The models
 
 Models are named as Algorithm[input groups] · training regime, so "HGB[S,N,C,R] · frozen v2 artifact" means histogram gradient boosting on storage, snow, calendar and reservoir inputs, using the saved v2 model.
 
-### 6.1 The ten study models
+### 7.1 The ten study models
 
 | # | Model | How it predicts | v5 run |
 |---|---|---|---|
@@ -267,21 +291,147 @@ Models are named as Algorithm[input groups] · training regime, so "HGB[S,N,C,R]
 
 **Neural network training.** The networks are trained with the quantile (pinball) loss, L_τ(y, ŷ) = max[τ(y − ŷ), (τ − 1)(y − ŷ)], for nine quantiles τ ∈ {0.025, 0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.975}. The median gives the point forecast, and the outer quantiles give uncertainty ranges. Architecture details are in `docs/v4/ARCHITECTURE.md` and `docs/v4/N4_PLAN.md`.
 
-### 6.2 The website model
+### 7.2 The website model
 
 The website forecasts with **HGB[S,N,C,R] · frozen v2 artifact**:
 - scikit-learn `HistGradientBoostingRegressor`, learning rate 0.03, 150 iterations, no depth limit, at least 30 samples per leaf, L2 regularisation 1.0, random state 42;
-- inputs: the 15 listed in section 4.5 (storage, snowpack, season, reservoir; no weather);
+- inputs: the 15 listed in section 4.4 (storage, snowpack, season, reservoir; no weather);
 - trained once on the 7,076 rows with targets before 2024-01-01, then frozen;
 - a season-conditional 90% interval (`sym_season`) from the 90th percentile of out-of-fold absolute errors on WY2008–2023.
 
 It is the same model as v2's "HGB SWE no weather" and v3's Model A. On the website it appears as "HGB (frozen v2)" on the forecast page and "Hybrid gradient boosting (v2)" / "HGB v2" on the research and backtesting pages. It is a different model from HGB v5 (Model 6 above), which uses all input groups.
 
-## 7. Results
+## 8. Results of the ten-model benchmark
 
-All errors are MAE in pp of capacity unless stated. Every number comes from files written by the code; the sources are given with each table.
+All errors are MAE in pp of capacity unless stated. Every number comes from files written by the code: `results/v5/RESULTS_TABLES.md`, `results/v5/metrics/`, `results/v5/stats/` and `docs/v5/RESULTS.md`. Nothing in this section is deployed. The figures are drawn from the same files by `python -m src.readme_figures`.
 
-### 7.1 The preregistered test: 2024–2025 (n = 593, evaluated once)
+### 8.1 Ten models, four windows
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/readme/ten_models_mae-dark.svg">
+  <img alt="Four panels of horizontal bars, one per evaluation window, showing the MAE of the ten models. The GRU is lowest on the tuning folds (2.064), N4 on the confirmation folds (2.981) and 2024-2025 (2.262), and the LSTM on 2026 (2.162). The four baselines have the highest errors." src="docs/figures/readme/ten_models_mae-light.svg" width="100%">
+</picture>
+
+| # | Model | Tuning WY2012–15 (1,248) | Confirmation WY2016–23 (2,500) | HELD 2024–25 (593), post-hoc | T26 2026 (251), post-hoc |
+|---|---|---|---|---|---|
+| 1 | Persistence | 4.380 | 5.761 | 5.782 | 5.945 |
+| 2 | Trend extrapolation | 3.426 | 5.167 | 4.793 | 5.189 |
+| 3 | Monthly seasonal | 3.331 | 4.209 | 2.977 | 2.904 |
+| 4 | Smoothed DOY seasonal | 3.263 | 4.108 | 2.969 | 2.882 |
+| 5 | Ridge[all] | 2.605 | 3.671 | 3.231 | 3.077 |
+| 6 | HGB v5, HGB[all] | 2.212 | 3.074 | 2.267 | 2.441 |
+| 7 | LSTM[all] | 2.169 | 3.145 | 2.310 | **2.162** |
+| 8 | GRU[all] | **2.064** | 3.067 | 2.284 | 2.383 |
+| 9 | TCN[all] | 2.234 | 3.306 | 2.383 | 2.260 |
+| 10 | N4[all] | 2.094 | **2.981** | **2.262** | 2.169 |
+| – | Website model, HGB[S,N,C,R] | | 3.160 (per-fold refit) | 2.332 (frozen artifact, preregistered) | 2.355 (frozen artifact, evaluated once) |
+
+The baselines' HELD figures, and the website model's HELD and 2026 figures, reproduce the preregistered results exactly; every other HELD and T26 number is post-hoc.
+
+**No model is best everywhere.** The GRU leads on the tuning folds, N4 on confirmation and HELD, and the LSTM on 2026. Every learned model beats the DOY baseline on the confirmation folds, but Ridge[all] does not on either test window.
+
+**Other measures, confirmation folds (2,500 rows)**
+
+| # | Model | RMSE | Bias | R² | Median AE | Max AE | Skill vs DOY | Conformal 90% coverage / width | Training time, all folds (s) |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Persistence | 8.089 | −0.529 | −0.004 | 4.091 | 39.53 | −0.402 | 0.870 / 23.15 | – |
+| 2 | Trend | 7.960 | +0.039 | 0.028 | 2.979 | 60.92 | −0.258 | 0.863 / 21.79 | – |
+| 3 | Monthly | 6.261 | −0.577 | 0.398 | 2.764 | 36.53 | −0.025 | 0.868 / 17.03 | – |
+| 4 | DOY | 6.152 | −0.570 | 0.419 | 2.604 | 36.35 | 0.000 | 0.868 / 16.49 | – |
+| 5 | Ridge[all] | 5.779 | −0.373 | 0.487 | 2.290 | 43.50 | +0.106 | 0.859 / 13.57 | 0.15 |
+| 6 | HGB v5 | 4.991 | −0.198 | 0.618 | 1.688 | 33.48 | +0.252 | 0.868 / 12.29 | 4.7 |
+| 7 | LSTM | 5.242 | −0.728 | 0.578 | 1.682 | 34.49 | +0.234 | 0.862 / 12.60 | 895 |
+| 8 | GRU | 5.119 | −0.601 | 0.598 | 1.653 | 33.96 | +0.253 | 0.858 / 12.07 | 761 |
+| 9 | TCN | 5.397 | −0.796 | 0.553 | 1.777 | 34.34 | +0.195 | 0.859 / 13.05 | 3,770 |
+| 10 | N4 | 4.988 | −0.711 | 0.618 | 1.568 | 34.35 | +0.274 | 0.863 / 12.05 | 1,793 |
+
+**Best learned model per metric on the two test windows** (post-hoc): MAE, N4 2.262 (2024–25) and LSTM 2.162 (2026); RMSE, HGB v5 3.634 and TCN 3.391; R², HGB v5 0.777 and TCN 0.796; median AE, HGB v5 1.252 and LSTM 1.166; skill, N4 23.8% and LSTM 25.0%; 90% interval width, N4 12.87 and 12.48 pp.
+
+### 8.2 Is any difference real?
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/readme/planned_comparisons-dark.svg">
+  <img alt="Dot-and-interval chart of eight planned comparisons on the confirmation folds. Only P7 (HGB v5 minus storage-only HGB, -0.226 pp) and T2 (tuned Ridge minus tuned HGB v5, +0.652 pp) are supported; the comparisons of each network with HGB v5 are not established." src="docs/figures/readme/planned_comparisons-light.svg" width="100%">
+</picture>
+
+Paired moving-block bootstrap with Holm correction (section 6.4). Negative values favour the first model. Source: `results/v5/stats/`.
+
+| ID | Comparison | Difference (pp) | 95% CI, 9-week blocks | Holm p | Verdict |
+|---|---|---|---|---|---|
+| P1 | HGB v5 − HGB[S,N,C,R] | −0.086 | [−0.245, +0.055] | 1.000 | not established |
+| P3 | LSTM − HGB v5 | +0.071 | [−0.120, +0.246] | 1.000 | not established |
+| P4 | GRU − HGB v5 | −0.007 | [−0.206, +0.167] | 1.000 | not established |
+| P5 | TCN − HGB v5 | +0.231 | [+0.022, +0.432] | 0.238 | not established |
+| P6 | N4 − HGB v5 | −0.093 | [−0.292, +0.078] | 1.000 | not established |
+| P7 | HGB v5 − storage-only HGB[S,C,R] | **−0.226** | [−0.382, −0.080] | **0.040** | **supported** |
+| P8 | N4 water-balance − N4 direct | −0.081 | [−0.153, −0.012] | 0.238 | not established |
+| T2 | tuned Ridge[all] − tuned HGB v5 | **+0.652** | [+0.337, +0.959] | **0.006** | **supported: HGB better** |
+
+The full families (including P2 and T1–T6) are in `docs/v5/RESULTS.md`, section 5. On the post-hoc windows, N4 − HGB v5 was −0.005 pp on HELD and −0.272 pp on 2026 (Holm p 0.084): not established. Tuning changed no model's confirmation MAE by more than 0.05 pp.
+
+On 2026, the LSTM beat HGB v5 by 0.278 pp (Holm p 0.016), but 2026 is post-hoc and on 2024–2025 the same comparison went the other way (+0.043 pp), so it is not used to choose a model.
+
+### 8.3 Which inputs helped (ablation)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/readme/ablation-dark.svg">
+  <img alt="Horizontal bars of the change in confirmation MAE for five input changes: add snowpack to HGB -0.140, add GEFS -0.113, add flows +0.004, remove flows from the LSTM +0.343, add every input group to storage-only HGB -0.226 (the only supported change)." src="docs/figures/readme/ablation-light.svg" width="100%">
+</picture>
+
+Each row changes one group of inputs while keeping the algorithm fixed.
+
+| Change | Change in MAE (pp) | Verdict |
+|---|---|---|
+| Add snowpack to HGB: HGB[S,C,R] → HGB[S,N,C,R] | −0.140 | not established (p = 0.099) |
+| Add GEFS to the reference HGB: → HGB[S,N,G,C,R] | −0.113 | not established (p = 0.096) |
+| Add flows to the reference HGB | +0.004 | no gain |
+| Remove flows from the LSTM (without GEFS) | +0.343 | all three CIs exclude 0 (unadjusted) |
+| Add everything to the storage-only HGB: HGB[S,C,R] → HGB v5 | −0.226 | **supported** (P7, Holm p = 0.040) |
+
+Flows matter for the LSTM but not for HGB, probably because HGB already sees the 7- and 30-day storage changes, which approximately equal the summed net flow over the same windows. No single addition is established on its own; only the combined addition is.
+
+### 8.4 Results by hydrological condition
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/readme/conditions-dark.svg">
+  <img alt="Dot plot of MAE by condition for the seasonal baseline, HGB v5 and N4. Rapid filling: 12.03, 8.83 and 9.66. Rapid drawdown: 7.01, 4.69 and 4.46. Other weeks: 2.84, 2.19 and 1.98. Dry years: 3.33, 2.45 and 2.24. Wet years: 5.40, 4.11 and 4.21." src="docs/figures/readme/conditions-light.svg" width="100%">
+</picture>
+
+Source: `results/v5/metrics/confirmation_WY2016-2023_by_regime.csv` and `..._by_wy_class.csv`. MAE in pp.
+
+| Condition | Rows | DOY baseline | HGB v5 | N4 | Website model HGB[S,N,C,R] (refit) |
+|---|---|---|---|---|---|
+| Rapid filling (≥ +10 pp in 30 days) | 281 | 12.026 | **8.833** | 9.657 | 9.238 |
+| Rapid drawdown (≤ −10 pp) | 140 | 7.006 | 4.690 | **4.463** | 4.622 |
+| Other weeks | 2,079 | 2.843 | 2.187 | **1.979** | 2.240 |
+| Dry years (below normal, dry, critical) | 1,558 | 3.330 | 2.450 | **2.239** | 2.609 |
+| Wet years (wet, above normal) | 942 | 5.396 | 4.107 | 4.207 | **4.070** |
+
+Errors are several times larger during rapid filling, which matters most for flood management. There the HGB models do better than N4. N4 under-predicts more on average (bias −0.711 against −0.198 for HGB v5).
+
+### 8.5 Cost
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/readme/training_time-dark.svg">
+  <img alt="Horizontal bars on a log scale of total training time over the confirmation folds: Ridge 0.15 s, HGB v5 4.7 s, GRU 761 s, LSTM 895 s, N4 1,793 s, TCN 3,770 s." src="docs/figures/readme/training_time-light.svg" width="100%">
+</picture>
+
+- **Training time on the confirmation folds** (totals; networks sum 3 seeds on 9 parallel single-thread workers, so hardware use differed): Ridge 0.15 s, HGB v5 4.7 s, GRU 761 s, LSTM 895 s, N4 1,793 s, TCN 3,770 s.
+- **Controlled benchmark** (`results/v5/compute_benchmark.csv`, one thread, nothing else running): HGB v5 trains in 0.26 s on the largest fold; N4 takes 26.8 s per fit, about 100 times longer, and needs 3 fits.
+- **Size:** N4 has 50,340 parameters; HGB v5 has 150 trees with about 4,650 leaves.
+
+## 9. Which model the website uses, and why
+
+The website forecasts with the **frozen v2 HGB**, HGB[S,N,C,R] · frozen v2 artifact (section 7.2). It is not the model with the lowest MAE in the benchmark tables.
+
+- **It is the only machine-learning model scored just once on each test period, on data it had never seen** (the 2024–2025 run was preregistered), and it beat the seasonal baseline both times: 2.332 against 2.969 pp in 2024–2025, and 2.355 against 2.882 pp in 2026.
+- **The lower MAEs of the neural networks are not established.** N4's advantage over HGB v5 is not significant on the confirmation folds, and its test-window numbers are post-hoc. Choosing a model from test windows that have already been seen would be selection on the test set.
+- **HGB is better on some measures:** lower RMSE and higher R² on 2024–2025, better accuracy during rapid filling, and less systematic under-prediction.
+- **It is far cheaper:** seconds to train, against about half an hour for N4's three seeds.
+
+N4 stays the leading research model. It will replace the HGB on the website only if it is frozen and then beats it on forecasts scored prospectively (section 14).
+
+### 9.1 The preregistered test: 2024–2025 (n = 593, evaluated once)
 
 Source: `results/v2/final/metrics.json`. The model and the decision rule were fixed and committed (`docs/preregistration.md`) before this run.
 
@@ -302,7 +452,7 @@ Source: `results/v2/final/metrics.json`. The model and the decision rule were fi
 
 **Disclosure.** The 2024–2025 period had already been evaluated for v1 before v2 was designed. v2 was selected on pre-2024 data only, but the earlier test results had been seen, so this run is additional evidence rather than a fully independent replication. Most of the gain over v1 comes from the longer, corrected training record: an HGB with v1's features on 2001+ data scored 2.32. The separate value of adding snow or weather is not established on the development folds.
 
-### 7.2 The preregistered 2026 test (251 forecasts, evaluated once)
+### 9.2 The preregistered 2026 test (251 forecasts, evaluated once)
 
 Source: `results/v3/final/metrics.json`; plan in `docs/v3/PREREGISTRATION_V3.md`.
 
@@ -315,110 +465,7 @@ Source: `results/v3/final/metrics.json`; plan in `docs/v3/PREREGISTRATION_V3.md`
 - Every model's MAE was 0.53–0.57 pp below the baseline's, but with 42 weekly origins this is not established on 2026 alone.
 - Folsom's 90% ranges covered only 69–74% of 2026 outcomes.
 
-### 7.3 The ten-model benchmark (v5)
-
-Sources: `results/v5/RESULTS_TABLES.md`, `results/v5/metrics/`, `docs/v5/RESULTS.md`. Nothing here is deployed.
-
-**MAE in every window**
-
-| # | Model | Tuning WY2012–15 (1,248) | Confirmation WY2016–23 (2,500) | HELD 2024–25 (593), post-hoc | T26 2026 (251), post-hoc |
-|---|---|---|---|---|---|
-| 1 | Persistence | 4.380 | 5.761 | 5.782 | 5.945 |
-| 2 | Trend extrapolation | 3.426 | 5.167 | 4.793 | 5.189 |
-| 3 | Monthly seasonal | 3.331 | 4.209 | 2.977 | 2.904 |
-| 4 | Smoothed DOY seasonal | 3.263 | 4.108 | 2.969 | 2.882 |
-| 5 | Ridge[all] | 2.605 | 3.671 | 3.231 | 3.077 |
-| 6 | HGB v5, HGB[all] | 2.212 | 3.074 | 2.267 | 2.441 |
-| 7 | LSTM[all] | 2.169 | 3.145 | 2.310 | **2.162** |
-| 8 | GRU[all] | **2.064** | 3.067 | 2.284 | 2.383 |
-| 9 | TCN[all] | 2.234 | 3.306 | 2.383 | 2.260 |
-| 10 | N4[all] | 2.094 | **2.981** | **2.262** | 2.169 |
-| – | Website model, HGB[S,N,C,R] | | 3.160 (per-fold refit) | 2.332 (frozen artifact, preregistered) | 2.355 (frozen artifact, evaluated once) |
-
-The baselines' HELD figures, and the website model's HELD and 2026 figures, reproduce the preregistered results exactly; every other HELD and T26 number is post-hoc.
-
-**No model is best everywhere.** The GRU leads on the tuning folds, N4 on confirmation and HELD, and the LSTM on 2026. Every learned model beats the DOY baseline on the confirmation folds, but Ridge[all] does not on either test window.
-
-**Other metrics, confirmation folds (2,500 rows)**
-
-| # | Model | RMSE | Bias | R² | Median AE | Max AE | Skill vs DOY | Conformal 90% coverage / width | Training time, all folds (s) |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | Persistence | 8.089 | −0.529 | −0.004 | 4.091 | 39.53 | −0.402 | 0.870 / 23.15 | – |
-| 2 | Trend | 7.960 | +0.039 | 0.028 | 2.979 | 60.92 | −0.258 | 0.863 / 21.79 | – |
-| 3 | Monthly | 6.261 | −0.577 | 0.398 | 2.764 | 36.53 | −0.025 | 0.868 / 17.03 | – |
-| 4 | DOY | 6.152 | −0.570 | 0.419 | 2.604 | 36.35 | 0.000 | 0.868 / 16.49 | – |
-| 5 | Ridge[all] | 5.779 | −0.373 | 0.487 | 2.290 | 43.50 | +0.106 | 0.859 / 13.57 | 0.15 |
-| 6 | HGB v5 | 4.991 | −0.198 | 0.618 | 1.688 | 33.48 | +0.252 | 0.868 / 12.29 | 4.7 |
-| 7 | LSTM | 5.242 | −0.728 | 0.578 | 1.682 | 34.49 | +0.234 | 0.862 / 12.60 | 895 |
-| 8 | GRU | 5.119 | −0.601 | 0.598 | 1.653 | 33.96 | +0.253 | 0.858 / 12.07 | 761 |
-| 9 | TCN | 5.397 | −0.796 | 0.553 | 1.777 | 34.34 | +0.195 | 0.859 / 13.05 | 3,770 |
-| 10 | N4 | 4.988 | −0.711 | 0.618 | 1.568 | 34.35 | +0.274 | 0.863 / 12.05 | 1,793 |
-
-**Best learned model per metric on the two test windows** (post-hoc): MAE, N4 2.262 (2024–25) and LSTM 2.162 (2026); RMSE, HGB v5 3.634 and TCN 3.391; R², HGB v5 0.777 and TCN 0.796; median AE, HGB v5 1.252 and LSTM 1.166; skill, N4 23.8% and LSTM 25.0%; 90% interval width, N4 12.87 and 12.48 pp.
-
-### 7.4 Planned comparisons (confirmation folds)
-
-Paired moving-block bootstrap with Holm correction (section 5.4). Negative values favour the first model. Source: `results/v5/stats/`.
-
-| ID | Comparison | Difference (pp) | 95% CI, 9-week blocks | Holm p | Verdict |
-|---|---|---|---|---|---|
-| P1 | HGB v5 − HGB[S,N,C,R] | −0.086 | [−0.245, +0.055] | 1.000 | not established |
-| P3 | LSTM − HGB v5 | +0.071 | [−0.120, +0.246] | 1.000 | not established |
-| P4 | GRU − HGB v5 | −0.007 | [−0.206, +0.167] | 1.000 | not established |
-| P5 | TCN − HGB v5 | +0.231 | [+0.022, +0.432] | 0.238 | not established |
-| P6 | N4 − HGB v5 | −0.093 | [−0.292, +0.078] | 1.000 | not established |
-| P7 | HGB v5 − storage-only HGB[S,C,R] | **−0.226** | [−0.382, −0.080] | **0.040** | **supported** |
-| P8 | N4 water-balance − N4 direct | −0.081 | [−0.153, −0.012] | 0.238 | not established |
-| T2 | tuned Ridge[all] − tuned HGB v5 | **+0.652** | [+0.337, +0.959] | **0.006** | **supported: HGB better** |
-
-The full families (including P2 and T1–T6) are in `docs/v5/RESULTS.md`, section 5. On the post-hoc windows, N4 − HGB v5 was −0.005 pp on HELD and −0.272 pp on 2026 (Holm p 0.084): not established. Tuning changed no model's confirmation MAE by more than 0.05 pp.
-
-### 7.5 Which inputs helped (ablation, confirmation folds)
-
-Each row changes one group of inputs while keeping the algorithm fixed.
-
-| Change | Change in MAE (pp) | Verdict |
-|---|---|---|
-| Add snowpack to HGB: HGB[S,C,R] → HGB[S,N,C,R] | −0.140 | not established (p = 0.099) |
-| Add GEFS to the reference HGB: → HGB[S,N,G,C,R] | −0.113 | not established (p = 0.096) |
-| Add flows to the reference HGB | +0.004 | no gain |
-| Remove flows from the LSTM (without GEFS) | +0.343 | all three CIs exclude 0 (unadjusted) |
-| Add everything to the storage-only HGB: HGB[S,C,R] → HGB v5 | −0.226 | **supported** (P7, Holm p = 0.040) |
-
-Flows matter for the LSTM but not for HGB, probably because HGB already sees the 7- and 30-day storage changes, which approximately equal the summed net flow over the same windows. No single addition is established on its own; only the combined addition is.
-
-### 7.6 Results by conditions (confirmation folds)
-
-Source: `results/v5/metrics/confirmation_WY2016-2023_by_regime.csv` and `..._by_wy_class.csv`. MAE in pp.
-
-| Condition | Rows | DOY baseline | HGB v5 | N4 | Website model HGB[S,N,C,R] (refit) |
-|---|---|---|---|---|---|
-| Rapid filling (≥ +10 pp in 30 days) | 281 | 12.026 | **8.833** | 9.657 | 9.238 |
-| Rapid drawdown (≤ −10 pp) | 140 | 7.006 | 4.690 | **4.463** | 4.622 |
-| Other weeks | 2,079 | 2.843 | 2.187 | **1.979** | 2.240 |
-| Dry years (below normal, dry, critical) | 1,558 | 3.330 | 2.450 | **2.239** | 2.609 |
-| Wet years (wet, above normal) | 942 | 5.396 | 4.107 | 4.207 | **4.070** |
-
-Errors are several times larger during rapid filling, which matters most for flood management. There the HGB models do better than N4. N4 under-predicts more on average (bias −0.711 against −0.198 for HGB v5).
-
-### 7.7 Cost
-
-- **Training time on the confirmation folds** (totals; networks sum 3 seeds on 9 parallel single-thread workers, so hardware use differed): Ridge 0.15 s, HGB v5 4.7 s, GRU 761 s, LSTM 895 s, N4 1,793 s, TCN 3,770 s.
-- **Controlled benchmark** (`results/v5/compute_benchmark.csv`, one thread, nothing else running): HGB v5 trains in 0.26 s on the largest fold; N4 takes 26.8 s per fit, about 100 times longer, and needs 3 fits.
-- **Size:** N4 has 50,340 parameters; HGB v5 has 150 trees with about 4,650 leaves.
-
-## 8. Which model the website uses, and why
-
-The website forecasts with the **frozen v2 HGB**, HGB[S,N,C,R] · frozen v2 artifact (section 6.2). It is not the model with the lowest MAE in the benchmark tables.
-
-- **It is the only machine-learning model scored just once on each test period, on data it had never seen** (the 2024–2025 run was preregistered), and it beat the seasonal baseline both times: 2.332 against 2.969 pp in 2024–2025, and 2.355 against 2.882 pp in 2026.
-- **The lower MAEs of the neural networks are not established.** N4's advantage over HGB v5 is not significant on the confirmation folds, and its test-window numbers are post-hoc. Choosing a model from test windows that have already been seen would be selection on the test set.
-- **HGB is better on some measures:** lower RMSE and higher R² on 2024–2025, better accuracy during rapid filling, and less systematic under-prediction.
-- **It is far cheaper:** seconds to train, against about half an hour for N4's three seeds.
-
-N4 stays the leading research model. It will replace the HGB on the website only if it is frozen and then beats it on forecasts scored prospectively (section 13).
-
-## 9. Limitations
+## 10. Limitations
 
 - **Future releases are unknown.** Operator decisions drive most short-term storage change, and the models see only their past effects.
 - **The test periods have been seen.** 2024–2025 and 2026 were used by earlier versions, so the v5 results on them are post-hoc.
@@ -430,7 +477,7 @@ N4 stays the leading research model. It will replace the HGB on the website only
 - **Spatial approximations.** The snow index is an average of point pillows, not basin snow volume. NASA POWER is grid-cell weather, and the upstream boxes are rectangles, not delineated watersheds.
 - **Scope.** The project covers tabular and sequence forecasting of storage. There is no satellite imagery, no CNN, no reservoir-siting analysis and no operational capability.
 
-## 10. Using the website
+## 11. Using the website
 
 Open https://watershed-lwe3carmkq2mgurch5jurm.streamlit.app. The pages are:
 
@@ -443,7 +490,7 @@ Open https://watershed-lwe3carmkq2mgurch5jurm.streamlit.app. The pages are:
 | 30-Day Forecast | Live forecasts from the frozen v2 HGB, and the issued record |
 | Model playground | The other nine study models against the HGB, on past windows only |
 
-### 10.1 Generating a forecast
+### 11.1 Generating a forecast
 
 Open **30-Day Forecast**, choose a reservoir in the **Generate a forecast (HGB, frozen v2)** tab and press **Generate Forecast**. The site:
 1. fetches the latest CDEC storage and snow observations, or uses a shared cache if they are recent enough (CDEC is re-checked at most every 6 hours);
@@ -468,7 +515,7 @@ It shows:
 
 **The Issued record tab** shows the forecast issued on 2026-11-22, which is immutable and listed in `docs/v3/issued_forecast_ledger.jsonl`.
 
-### 10.2 Model playground
+### 11.2 Model playground
 
 The playground compares the ten study models on three past windows:
 - **confirmation folds WY2016–2023** (2,500 forecasts);
@@ -479,7 +526,7 @@ Pick a window and a model to see its MAE, bias and skill against the day-of-year
 
 In the playground, Model 6 is the website model: the per-fold refit HGB[S,N,C,R] on the confirmation folds, and the frozen v2 artifact on 2024–2025 and 2026. The replays read `results/v5/playground/retro_predictions.csv` (3,344 rows of predictions and outcomes, with no flow, weather or snow values). **None of these models makes live forecasts.**
 
-### 10.3 Running the site locally
+### 11.3 Running the site locally
 
 ```bash
 streamlit run app.py
@@ -487,9 +534,9 @@ streamlit run app.py
 
 Use `WATERSHED_DATA_DIR=app/sample_data` to run on the **synthetic** UI fixtures, which are shown under a synthetic-data banner. The UI data contract is in `docs/UI_CONTRACT.md`, and deployment is described in `docs/v3/DEPLOYMENT.md`.
 
-## 11. Install and reproduce
+## 12. Install and reproduce
 
-### 11.1 Install (verified on macOS, Python 3.14.5)
+### 12.1 Install (verified on macOS, Python 3.14.5)
 
 ```bash
 python3 -m venv .venv
@@ -504,7 +551,7 @@ python3.14 -m venv .venv-v4
 .venv-v4/bin/pip install -r requirements-v4.txt
 ```
 
-### 11.2 Reproduce v2 end to end
+### 12.2 Reproduce v2 end to end
 
 Internet access is needed for steps 1 to 3. The whole run takes about 10 minutes.
 
@@ -531,7 +578,7 @@ python -m src.report_facts --check                             # 13. report fact
 - **CDEC sometimes returns empty responses.** The fetchers retry and cache completed requests, so they can be re-run safely.
 - `ASSESSORS.md` explains how to check the bundle and checksums and rerun the frozen evaluation.
 
-### 11.3 v3 models
+### 12.3 v3 models
 
 ```bash
 python -m src.v3_gefs --history          # GEFS basin precipitation, about 20 GB streamed, small CSV kept
@@ -542,7 +589,7 @@ python -m src.v3_experiment --dev        # development folds WY2008-2025, model-
 
 `python -m src.v3_experiment --final` was the one preregistered 2026 test and is guarded; it is not rerun.
 
-### 11.4 v4 and v5 (neural networks and the ten-model benchmark)
+### 12.4 v4 and v5 (neural networks and the ten-model benchmark)
 
 All commands use `.venv-v4`. The full sequences are in `docs/v4/README.md` and `docs/v5/README.md`.
 
@@ -559,7 +606,15 @@ OMP_NUM_THREADS=1 .venv-v4/bin/python -m src.v5.compute                  # contr
 
 The v5 run reproduced the earlier versions: the HGB[S,N,C,R] refit matches the frozen v2 artifact on 2024–2025 to 1.8e-15 pp, and v3 Models A, B and B2 match on 2026 to 1.8e-15 (`docs/v5/RESULTS.md`, section 2). The offline tests use synthetic data and need no PyTorch: `.venv/bin/python -m pytest -q tests/test_v5.py`.
 
-### 11.5 Checks run in CI
+### 12.5 README figures
+
+```bash
+python -m src.readme_figures      # docs/figures/readme/<name>-light.svg and -dark.svg
+```
+
+The figures are drawn only from the committed files in `results/v2/final/`, `results/v3/final/` and `results/v5/`; nothing is fitted. `tests/test_readme.py` checks that the README's benchmark table and figure links match those files.
+
+### 12.6 Checks run in CI
 
 ```bash
 python -m pytest -q tests
@@ -570,7 +625,7 @@ python -m src.make_forecast_fixture && git diff --exit-code app/sample_data/fore
 
 CI also checks the frozen v2 file hashes against `results/v2/final/RUN_RECORD.json` (`.github/workflows/ci.yml`).
 
-## 12. How live forecasts are produced
+## 13. How live forecasts are produced
 
 **The model.** `python -m src.forecast_model --build` refits the frozen model from the same code path as `src.train_v2`, the same 7,076 training rows, hyperparameters, feature order and snow climatology. It saves the artifact only if the refit reproduces all 593 archived 2024–2025 test predictions within 1e-9 pp; the measured difference is 1.8e-15 pp. No 2024–2025 outcome is used for fitting. A model card records the training cutoff, feature order, config hash, source commit, the SHA-256 of every training input and of the artifact, and loading checks that hash before anything is unpickled.
 
@@ -599,7 +654,7 @@ python -m src.forecast_live              # refresh CDEC, build features, score, 
 
 **Why this is not an operational tool.** The model knows only recent storage, snowpack and season. It does not represent planned releases, flood-control rules, demands or precipitation forecasts; it has not been validated prospectively; recent snow values may still be revised; the capacity is assumed unchanged through the target date; and projections outside 0–100% of capacity are shown unclipped and flagged.
 
-## 13. Prospective evaluation
+## 14. Prospective evaluation
 
 Forecasts issued before their outcomes exist are scored under a fixed protocol: `docs/prospective/PROTOCOL.md`, version 1.0, merged on 2026-11-24, before the first target date (2026-12-09).
 
@@ -617,7 +672,7 @@ python -m src.prospective score forecasts/records/<record>.json --stage provisio
 python -m src.prospective summary
 ```
 
-## 14. Data publication, attribution and terms
+## 15. Data publication, attribution and terms
 
 **Publication policy.** `config/data_release_policy.json` (version 2026-11-27.1) sets what may be published, and the deployed site enforces it.
 - CDEC storage and snow: raw and derived data and public display are authorized by the owner as of 2026-11-22, on permission the owner reports receiving from DWR/CDEC and the operators.
@@ -641,7 +696,7 @@ python -m src.prospective summary
 
 No data provider endorses this project.
 
-## 15. Project stages and what is frozen
+## 16. Project stages and what is frozen
 
 New work never alters an earlier stage.
 
@@ -656,7 +711,7 @@ New work never alters an earlier stage.
 | v5 | The consolidated dataset and the ten-model benchmark (`src/v5/`, `docs/v5/`) | Research; test-window results are post-hoc; nothing deployed |
 | Website | Frozen v2 HGB forecasts, plus the Model playground | Checked on the public URL on 2026-11-27 |
 
-## 16. Where things are
+## 17. Where things are
 
 | What | Where |
 |---|---|
@@ -671,6 +726,7 @@ New work never alters an earlier stage.
 | v4 neural networks and N4 | `docs/v4/`, `results/v4/` |
 | v5 benchmark: plan, features, results | `docs/v5/`, `results/v5/` (tables, statistics, figures, row accounting) |
 | Model playground data | `results/v5/playground/`, `src/v5/playground.py` |
+| README figures | `docs/figures/readme/`, `src/readme_figures.py` |
 | Live forecast service | `src/v3_service.py`, `src/forecast_model.py`, `src/forecast_live.py`, `docs/FORECAST_IMPLEMENTATION.md` |
 | Prospective protocol and issuing | `docs/prospective/` |
 | Publication rights and policy | `docs/DATA_PUBLICATION_AUDIT.md`, `config/data_release_policy.json` |
@@ -683,7 +739,7 @@ New work never alters an earlier stage.
 
 Large data, models and outputs (`data/raw`, `data/processed`, `data/live`, `data/v3` to `data/v5`, `models/`, `forecasts/`, `outputs/`, `dist/`) are git-ignored and kept only on the trusted build machine.
 
-## 17. Ownership and working rules
+## 18. Ownership and working rules
 
 - The owner makes every scientific, publication and merge decision.
 - Engineering owns `src/`, `tests/`, `data/`, `results/`, `config/` and the engineering documents. The UI owner owns `app.py`, `app/` and `.streamlit/`.
